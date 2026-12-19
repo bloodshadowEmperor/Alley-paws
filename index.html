@@ -1,0 +1,2335 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready">
+  <title>Alley Paws</title>
+  <script>
+    (function () {
+      if (window.CrazyGames && window.CrazyGames.SDK) return;
+      var host = (window.location && window.location.hostname) || '';
+      var ref = (document && document.referrer) || '';
+      var isCrazyGamesHost = /(^|\.)(crazygames\.|1001juegos\.|game-files\.crazygames)/i.test(host) ||
+        /crazygames\.|1001juegos\./i.test(ref);
+      if (!isCrazyGamesHost) return;
+      var s = document.createElement('script');
+      s.src = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
+      s.crossOrigin = 'anonymous';
+      s.async = false;
+      window.__crazyGamesSdkPromise = new Promise(function (resolve) {
+        s.onload = function () { resolve(true); };
+        s.onerror = function () { resolve(false); };
+      });
+      document.head.appendChild(s);
+    })();
+  </script>
+  
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/",
+      "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
+    }
+  }
+  </script>
+  <style>
+    @font-face {
+      font-family: 'LilitaOne';
+      src: url('assets/fonts/LilitaOne-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'VarelaRound';
+      src: url('assets/fonts/VarelaRound-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      -webkit-text-size-adjust: 100%;
+      background: #171c32;
+      font-family: 'VarelaRound', sans-serif;
+      color: #fff6e5;
+    }
+
+    #game-container {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      outline: none;
+    }
+
+    /* Full-viewport UI overlay layer */
+    #ui-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    /* Top HUD Bar */
+    #hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+    }
+
+    #hud-top.visible {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    /* Leave space on top-left for mobile host Play menu */
+    .hud-left {
+      padding-left: 4px;
+    }
+
+    @media (pointer: coarse) {
+      .hud-left {
+        padding-left: 48px;
+      }
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      background: linear-gradient(180deg, rgba(35, 31, 52, 0.9) 0%, rgba(22, 20, 36, 0.94) 100%);
+      border: 2px solid #f4b74d;
+      border-radius: 13px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 232, 179, 0.22);
+      font-size: 14px;
+      line-height: 1.1;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.75);
+    }
+
+    .hud-pill .hud-label {
+      font-size: 11px;
+      color: #f6d9a6;
+      letter-spacing: 0.4px;
+    }
+
+    .hud-pill .hud-val {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 17px;
+      color: #ffe38a;
+      letter-spacing: 0.4px;
+    }
+
+    .hud-pill.level-pill {
+      border-color: #79b8ff;
+      background: linear-gradient(180deg, rgba(25, 42, 74, 0.9) 0%, rgba(16, 26, 48, 0.94) 100%);
+    }
+
+    .hud-pill.level-pill .hud-val {
+      color: #d6ecff;
+      font-size: 15px;
+    }
+
+    .hud-pill.timer-pill {
+      border-color: #4be8be;
+      background: linear-gradient(180deg, rgba(22, 48, 56, 0.92) 0%, rgba(14, 30, 38, 0.95) 100%);
+    }
+
+    .hud-pill.timer-pill .hud-val {
+      color: #b4ffec;
+      font-size: 16px;
+    }
+
+    .hud-pill.timer-pill.timer-over {
+      border-color: #ff6b6b;
+      background: linear-gradient(180deg, rgba(66, 24, 34, 0.92) 0%, rgba(42, 14, 22, 0.95) 100%);
+    }
+
+    .hud-pill.timer-pill.timer-over .hud-val {
+      color: #ffb3b3;
+    }
+
+    .hud-pill.paws-active {
+      border-color: #42e8be;
+      background: linear-gradient(180deg, rgba(18, 62, 58, 0.9) 0%, rgba(14, 42, 44, 0.94) 100%);
+    }
+
+    .hud-pill.paws-active .hud-val {
+      color: #74ffdc;
+      font-size: 15px;
+    }
+
+    .hud-pill.paws-locked {
+      border-color: rgba(244, 183, 77, 0.55);
+    }
+
+    .hud-pill.paws-locked .hud-val {
+      color: #d8cdb8;
+      font-size: 14px;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-width: 44px;
+      min-height: 40px;
+      padding: 6px 12px;
+      background: linear-gradient(180deg, rgba(44, 38, 64, 0.92) 0%, rgba(25, 22, 40, 0.95) 100%);
+      border: 2px solid #f4b74d;
+      border-radius: 13px;
+      color: #fff6e5;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .hud-btn:hover, .hud-btn:focus-visible {
+      transform: translateY(-1px);
+      border-color: #ffe08a;
+      outline: none;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hud-btn.shop-btn {
+      border-color: #ffcf4d;
+      background: linear-gradient(180deg, rgba(72, 48, 22, 0.92) 0%, rgba(46, 28, 12, 0.95) 100%);
+      color: #ffe9a3;
+    }
+
+    #btn-buy-paws {
+      display: none;
+      border-color: #42e8be;
+      background: linear-gradient(180deg, #1d7a69 0%, #135249 100%);
+      color: #eafff9;
+      animation: pulse-mint 1.5s infinite ease-in-out;
+    }
+
+    #btn-buy-paws.ready {
+      display: inline-flex;
+    }
+
+    @keyframes pulse-mint {
+      0%, 100% { box-shadow: 0 0 10px rgba(66, 232, 190, 0.45); }
+      50% { box-shadow: 0 0 20px rgba(66, 232, 190, 0.85); }
+    }
+
+    /* Toast banner anchored cleanly below top HUD bar */
+    #toast-banner {
+      position: absolute;
+      top: max(68px, calc(env(safe-area-inset-top) + 62px));
+      left: 50%;
+      padding: 7px 18px;
+      border-radius: 999px;
+      background: rgba(24, 22, 38, 0.94);
+      border: 2px solid #f4b74d;
+      color: #ffe699;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translate(-50%, -8px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      text-align: center;
+      max-width: 88vw;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    #toast-banner.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #toast-banner.alert {
+      border-color: #ff5454;
+      color: #ffd3d3;
+    }
+
+    #toast-banner.mint {
+      border-color: #42e8be;
+      color: #b4ffec;
+    }
+
+    /* Bottom control hint bar */
+    #hud-bottom {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #hud-bottom.visible {
+      opacity: 1;
+    }
+
+    .controls-hint {
+      padding: 6px 14px;
+      border-radius: 12px;
+      background: rgba(20, 19, 34, 0.72);
+      border: 1px solid rgba(244, 183, 77, 0.35);
+      font-size: 13px;
+      color: #f3dfb9;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    @media (pointer: coarse) {
+      .controls-hint {
+        display: none;
+      }
+    }
+
+    /* Fullscreen Centered Overlays over live 3D world */
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.14s ease, visibility 0.14s ease;
+      background: radial-gradient(circle at center, rgba(19, 22, 39, 0.24) 0%, rgba(12, 14, 28, 0.68) 100%);
+      z-index: 20;
+    }
+
+    .overlay-screen.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    #overlay-shop {
+      z-index: 40;
+      background: rgba(11, 13, 26, 0.78);
+    }
+
+    .alley-sign {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: 580px;
+      width: 100%;
+      max-height: 92dvh;
+      overflow-y: auto;
+      padding: 18px 22px;
+      background: linear-gradient(180deg, rgba(38, 32, 54, 0.94) 0%, rgba(23, 20, 37, 0.96) 100%);
+      border: 3px solid #f5b951;
+      border-radius: 22px;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), 0 0 28px rgba(245, 185, 81, 0.22);
+      text-align: center;
+    }
+
+    .alley-sign.shop-panel {
+      max-width: 680px;
+      border-color: #ffcf4d;
+    }
+
+    .alley-sign.caught {
+      border-color: #ff5d5d;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), 0 0 28px rgba(255, 93, 93, 0.26);
+    }
+
+    .alley-sign.victory {
+      border-color: #4be8be;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.65), 0 0 32px rgba(75, 232, 190, 0.28);
+    }
+
+    .sign-header-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      margin: 0;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: clamp(30px, 5.8vw, 48px);
+      line-height: 1.02;
+      color: #ffdf80;
+      letter-spacing: 1px;
+      text-shadow: 0 4px 0 #7b4218, 0 8px 18px rgba(0, 0, 0, 0.65);
+    }
+
+    .overlay-subtitle {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.38;
+      color: #f7e6c9;
+    }
+
+    .star-bank-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(84, 56, 18, 0.92) 0%, rgba(52, 34, 12, 0.95) 100%);
+      border: 2px solid #ffcf4d;
+      color: #ffe885;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 17px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    /* 3-Star Rating Display on Victory / Level Complete */
+    .stars-showcase {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 2px 0;
+    }
+
+    .big-star {
+      font-size: 40px;
+      line-height: 1;
+      color: rgba(255, 232, 179, 0.22);
+      text-shadow: 0 3px 6px rgba(0, 0, 0, 0.5);
+      transition: transform 0.2s ease, color 0.2s ease;
+    }
+
+    .big-star.earned {
+      color: #ffd644;
+      text-shadow: 0 0 18px rgba(255, 214, 68, 0.72), 0 4px 0 #945808;
+      transform: scale(1.08);
+    }
+
+    .star-criteria-list {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .criteria-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: rgba(16, 15, 28, 0.78);
+      border: 1.5px solid rgba(245, 185, 81, 0.45);
+      font-size: 13px;
+      color: #f3e4c8;
+    }
+
+    .criteria-chip.pass {
+      border-color: #4be8be;
+      color: #c7fff0;
+    }
+
+    .criteria-chip.fail {
+      border-color: #ff6b6b;
+      color: #ffd1d1;
+    }
+
+    .criteria-chip strong {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+    }
+
+    .lock-notice {
+      width: 100%;
+      padding: 7px 12px;
+      border-radius: 12px;
+      background: rgba(96, 28, 36, 0.65);
+      border: 1.5px solid rgba(255, 107, 107, 0.65);
+      color: #ffd6d6;
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .level-select-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .level-select-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .level-select-label {
+      font-size: 12px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: #f6d9a6;
+    }
+
+    .level-unlock-hint {
+      font-size: 12px;
+      color: #b7c4e0;
+    }
+
+    .level-select-row {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+      width: 100%;
+      max-height: 212px;
+      overflow-y: auto;
+      padding: 2px 6px 4px 2px;
+      pointer-events: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #f4b74d rgba(18, 17, 32, 0.7);
+    }
+
+    .level-select-row::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .level-select-row::-webkit-scrollbar-track {
+      background: rgba(18, 17, 32, 0.65);
+      border-radius: 6px;
+    }
+
+    .level-select-row::-webkit-scrollbar-thumb {
+      background: #f4b74d;
+      border-radius: 6px;
+    }
+
+    .level-chip {
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      min-height: 60px;
+      padding: 7px 6px;
+      border-radius: 13px;
+      border: 2px solid rgba(245, 185, 81, 0.45);
+      background: rgba(18, 17, 32, 0.82);
+      color: #f0dfbe;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 12.5px;
+      line-height: 1.15;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .level-chip .lvl-num {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 11px;
+      color: #f4b74d;
+      letter-spacing: 0.5px;
+    }
+
+    .level-chip .lvl-name {
+      font-weight: 600;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+
+    .level-chip .lvl-stars {
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: #ffd644;
+      margin-top: 1px;
+    }
+
+    .level-chip .lvl-stars .star-dim {
+      color: rgba(255, 232, 179, 0.28);
+    }
+
+    .level-chip.locked {
+      border-color: rgba(140, 148, 172, 0.32);
+      background: rgba(16, 17, 28, 0.72);
+      color: #8f99b3;
+      opacity: 0.82;
+    }
+
+    .level-chip.locked .lvl-num {
+      color: #8c96b0;
+    }
+
+    .level-chip.locked .lvl-lock {
+      font-size: 11px;
+      color: #ff9c9c;
+      margin-top: 1px;
+    }
+
+    .level-chip:hover:not(.locked), .level-chip:focus-visible {
+      border-color: #ffe08a;
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .level-chip.selected {
+      border-color: #4be8be;
+      background: linear-gradient(180deg, rgba(24, 72, 68, 0.92) 0%, rgba(16, 44, 48, 0.95) 100%);
+      color: #eafff9;
+      box-shadow: 0 0 14px rgba(75, 232, 190, 0.35);
+    }
+
+    .level-chip.selected .lvl-num {
+      color: #7affdc;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      width: 100%;
+      margin: 2px 0;
+    }
+
+    .stat-chip {
+      padding: 6px 12px;
+      border-radius: 12px;
+      background: rgba(16, 15, 28, 0.72);
+      border: 1.5px solid rgba(245, 185, 81, 0.55);
+      font-size: 13.5px;
+      color: #ffe394;
+    }
+
+    .stat-chip strong {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      margin-left: 4px;
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .primary-cta {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 165px;
+      min-height: 46px;
+      padding: 9px 22px;
+      border: 3px solid #fff2c6;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #ffb940 0%, #df7a1a 100%);
+      color: #261408;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 20px;
+      letter-spacing: 0.6px;
+      box-shadow: 0 5px 0 #8a440d, 0 10px 22px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .primary-cta:hover:not(:disabled), .primary-cta:focus-visible {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+      outline: none;
+    }
+
+    .primary-cta:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #8a440d, 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .primary-cta:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+      filter: grayscale(0.5);
+      background: linear-gradient(180deg, #5d6278 0%, #3d4154 100%);
+      border-color: #8b91ab;
+      color: #d6daea;
+      box-shadow: 0 4px 0 #262938;
+    }
+
+    .secondary-cta {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 118px;
+      min-height: 46px;
+      padding: 9px 16px;
+      border: 2px solid #f4b74d;
+      border-radius: 14px;
+      background: linear-gradient(180deg, rgba(52, 46, 76, 0.92) 0%, rgba(30, 26, 48, 0.96) 100%);
+      color: #fff6e5;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 17px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .secondary-cta:hover, .secondary-cta:focus-visible {
+      border-color: #ffe394;
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .secondary-cta.shop-cta {
+      border-color: #ffcf4d;
+      background: linear-gradient(180deg, rgba(88, 58, 22, 0.94) 0%, rgba(54, 34, 14, 0.96) 100%);
+      color: #ffe99e;
+    }
+
+    /* Cat Skin Shop Grid */
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    .skin-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      padding: 12px 10px;
+      border-radius: 16px;
+      background: rgba(18, 17, 32, 0.88);
+      border: 2px solid rgba(245, 185, 81, 0.42);
+      text-align: center;
+    }
+
+    .skin-card.equipped {
+      border-color: #4be8be;
+      background: linear-gradient(180deg, rgba(20, 62, 58, 0.9) 0%, rgba(14, 38, 42, 0.94) 100%);
+      box-shadow: 0 0 16px rgba(75, 232, 190, 0.28);
+    }
+
+    .skin-preview {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.12), rgba(10, 12, 22, 0.7));
+      border: 2px solid rgba(255, 230, 170, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .skin-name {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      color: #ffe69e;
+      letter-spacing: 0.4px;
+    }
+
+    .skin-tagline {
+      font-size: 11.5px;
+      line-height: 1.25;
+      color: #d6cbe0;
+      min-height: 28px;
+    }
+
+    .skin-progress {
+      font-size: 11px;
+      line-height: 1.25;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(20, 14, 24, 0.75);
+      border: 1px solid rgba(255, 166, 64, 0.55);
+      color: #ffd08a;
+      width: 100%;
+    }
+
+    .skin-progress.done {
+      border-color: #4be8be;
+      color: #9effe4;
+      background: rgba(16, 48, 44, 0.78);
+    }
+
+    .skin-action-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      width: 100%;
+      min-height: 38px;
+      padding: 6px 10px;
+      border-radius: 11px;
+      border: 2px solid #f4b74d;
+      background: linear-gradient(180deg, #ffb940 0%, #df7a1a 100%);
+      color: #241307;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.4px;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .skin-action-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      filter: brightness(1.06);
+    }
+
+    .skin-action-btn.is-equip {
+      background: linear-gradient(180deg, rgba(56, 48, 82, 0.95) 0%, rgba(32, 28, 52, 0.98) 100%);
+      color: #fff6e5;
+      border-color: #79b8ff;
+    }
+
+    .skin-action-btn.is-equipped {
+      background: linear-gradient(180deg, #248a76 0%, #175c50 100%);
+      color: #e6fff9;
+      border-color: #4be8be;
+      cursor: default;
+    }
+
+    .skin-action-btn.cannot-afford {
+      background: rgba(44, 44, 62, 0.85);
+      border-color: rgba(160, 166, 190, 0.45);
+      color: #b0b6cc;
+    }
+
+    .mini-keys {
+      font-size: 12.5px;
+      color: #d9c6a3;
+      line-height: 1.3;
+    }
+
+    /* Endless Mode accents & badges */
+    .hud-pill.endless-pill {
+      border-color: #4be8be;
+      background: linear-gradient(180deg, rgba(18, 62, 60, 0.92) 0%, rgba(12, 38, 42, 0.96) 100%);
+    }
+
+    .hud-pill.endless-pill .hud-val {
+      color: #88ffe0;
+    }
+
+    .endless-best-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(18, 64, 62, 0.92) 0%, rgba(12, 38, 42, 0.96) 100%);
+      border: 2px solid #4be8be;
+      color: #9effe4;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .endless-cta {
+      pointer-events: auto;
+      cursor: pointer;
+      min-width: 165px;
+      min-height: 46px;
+      padding: 9px 20px;
+      border: 3px solid #c9fff0;
+      border-radius: 15px;
+      background: linear-gradient(180deg, #32d9b0 0%, #148c74 100%);
+      color: #08241e;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 19px;
+      letter-spacing: 0.6px;
+      box-shadow: 0 5px 0 #0c5244, 0 10px 22px rgba(0, 0, 0, 0.45);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .endless-cta:hover:not(:disabled), .endless-cta:focus-visible {
+      transform: translateY(-2px);
+      filter: brightness(1.07);
+      outline: none;
+    }
+
+    .endless-cta:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #0c5244, 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+
+    .endless-cta:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+      filter: grayscale(0.5);
+    }
+
+    .new-best-pill {
+      display: none;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #ffd44d 0%, #e68a19 100%);
+      border: 2px solid #fff6cf;
+      color: #261408;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.6px;
+      box-shadow: 0 4px 16px rgba(255, 212, 77, 0.45);
+    }
+
+    .new-best-pill.show {
+      display: inline-flex;
+    }
+
+    /* Endless Alley Leaderboard & Nickname Submission */
+    #overlay-leaderboard {
+      z-index: 45;
+      background: rgba(11, 13, 26, 0.8);
+    }
+
+    .alley-sign.leaderboard-panel {
+      max-width: 660px;
+      border-color: #4be8be;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68), 0 0 30px rgba(75, 232, 190, 0.25);
+    }
+
+    .secondary-cta.leaderboard-cta {
+      border-color: #4be8be;
+      background: linear-gradient(180deg, rgba(20, 66, 66, 0.94) 0%, rgba(13, 40, 44, 0.96) 100%);
+      color: #b4ffec;
+    }
+
+    .secondary-cta.leaderboard-cta:hover, .secondary-cta.leaderboard-cta:focus-visible {
+      border-color: #9effe4;
+    }
+
+    .endless-best-badge.clickable {
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .endless-best-badge.clickable:hover, .endless-best-badge.clickable:focus-visible {
+      transform: translateY(-1px);
+      filter: brightness(1.1);
+      outline: none;
+    }
+
+    .endless-submit-box {
+      width: 100%;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: rgba(15, 24, 38, 0.86);
+      border: 2px solid rgba(75, 232, 190, 0.55);
+    }
+
+    .endless-submit-box.show {
+      display: flex;
+    }
+
+    .submit-box-label {
+      font-size: 12px;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: #9effe4;
+    }
+
+    .submit-form-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .arcade-input {
+      pointer-events: auto;
+      user-select: text;
+      -webkit-user-select: text;
+      flex: 1 1 160px;
+      max-width: 220px;
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 2px solid rgba(244, 183, 77, 0.7);
+      background: rgba(14, 14, 26, 0.94);
+      color: #fff6e5;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      text-align: center;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .arcade-input::placeholder {
+      color: rgba(246, 217, 166, 0.42);
+    }
+
+    .arcade-input:focus {
+      border-color: #4be8be;
+      box-shadow: 0 0 0 3px rgba(75, 232, 190, 0.22);
+    }
+
+    .submit-score-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 44px;
+      padding: 8px 16px;
+      border-radius: 12px;
+      border: 2px solid #c9fff0;
+      background: linear-gradient(180deg, #32d9b0 0%, #148c74 100%);
+      color: #08241e;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 3px 0 #0c5244;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .submit-score-btn:hover, .submit-score-btn:focus-visible {
+      transform: translateY(-1px);
+      filter: brightness(1.08);
+      outline: none;
+    }
+
+    .submit-score-btn:active {
+      transform: translateY(1px);
+    }
+
+    .submit-done-badge {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 14px;
+      color: #b4ffec;
+    }
+
+    .submit-done-badge.show {
+      display: flex;
+    }
+
+    .submit-done-badge strong {
+      font-family: 'LilitaOne', sans-serif;
+      color: #ffdf80;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+    }
+
+    .lb-toolbar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .lb-sort-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .lb-sort-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 11px;
+      border: 2px solid rgba(244, 183, 77, 0.45);
+      background: rgba(18, 17, 32, 0.88);
+      color: #f0dfbe;
+      font-family: 'VarelaRound', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    }
+
+    .lb-sort-btn.active {
+      border-color: #4be8be;
+      background: linear-gradient(180deg, rgba(24, 76, 72, 0.94) 0%, rgba(15, 46, 48, 0.96) 100%);
+      color: #b4ffec;
+      box-shadow: 0 0 12px rgba(75, 232, 190, 0.25);
+    }
+
+    .lb-tag-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 210px;
+      justify-content: flex-end;
+    }
+
+    .lb-tag-group .arcade-input {
+      flex: 1 1 120px;
+      max-width: 165px;
+      min-height: 40px;
+      padding: 6px 10px;
+      font-size: 14px;
+    }
+
+    .lb-save-tag-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 11px;
+      border: 2px solid #f4b74d;
+      background: linear-gradient(180deg, #ffb940 0%, #df7a1a 100%);
+      color: #241307;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13.5px;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+
+    .lb-save-tag-btn:hover, .lb-save-tag-btn:focus-visible {
+      filter: brightness(1.06);
+      outline: none;
+    }
+
+    .lb-table-wrap {
+      width: 100%;
+      max-height: 290px;
+      overflow-y: auto;
+      border-radius: 14px;
+      border: 2px solid rgba(244, 183, 77, 0.4);
+      background: rgba(14, 14, 26, 0.86);
+      pointer-events: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      scrollbar-width: thin;
+      scrollbar-color: #4be8be rgba(18, 17, 32, 0.7);
+    }
+
+    .lb-table-wrap::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .lb-table-wrap::-webkit-scrollbar-track {
+      background: rgba(18, 17, 32, 0.65);
+    }
+
+    .lb-table-wrap::-webkit-scrollbar-thumb {
+      background: #4be8be;
+      border-radius: 6px;
+    }
+
+    .lb-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 14px;
+    }
+
+    .lb-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding: 9px 10px;
+      background: rgba(28, 25, 44, 0.98);
+      border-bottom: 2px solid rgba(244, 183, 77, 0.45);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.6px;
+      color: #f6d9a6;
+      text-transform: uppercase;
+    }
+
+    .lb-table thead th.col-num,
+    .lb-table tbody td.col-num {
+      text-align: right;
+    }
+
+    .lb-table tbody tr {
+      border-bottom: 1px solid rgba(255, 232, 179, 0.1);
+    }
+
+    .lb-table tbody tr:last-child {
+      border-bottom: none;
+    }
+
+    .lb-table tbody td {
+      padding: 8px 10px;
+      color: #f4ead6;
+      vertical-align: middle;
+    }
+
+    .lb-table tbody tr.lb-row-player {
+      background: linear-gradient(90deg, rgba(24, 92, 84, 0.52) 0%, rgba(18, 56, 60, 0.4) 100%);
+      box-shadow: inset 4px 0 0 #4be8be;
+    }
+
+    .lb-table tbody tr.lb-row-player td {
+      color: #eafff9;
+      font-weight: 600;
+    }
+
+    .lb-table tbody tr.lb-row-recent {
+      background: linear-gradient(90deg, rgba(44, 118, 98, 0.65) 0%, rgba(62, 54, 24, 0.48) 100%);
+      box-shadow: inset 4px 0 0 #ffdf80;
+    }
+
+    .lb-rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      padding: 2px 7px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      color: #d9c6a3;
+    }
+
+    .lb-rank-badge.rank-1 {
+      background: linear-gradient(180deg, #ffe26a 0%, #d89614 100%);
+      color: #261408;
+    }
+
+    .lb-rank-badge.rank-2 {
+      background: linear-gradient(180deg, #eef4fc 0%, #9fb0c7 100%);
+      color: #161d2b;
+    }
+
+    .lb-rank-badge.rank-3 {
+      background: linear-gradient(180deg, #f2b07a 0%, #b5652c 100%);
+      color: #241005;
+    }
+
+    .lb-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .lb-name-text {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.4px;
+      color: #fff6e5;
+    }
+
+    .lb-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 10.5px;
+      letter-spacing: 0.5px;
+    }
+
+    .lb-pill.you {
+      background: #4be8be;
+      color: #08241e;
+    }
+
+    .lb-pill.new-entry {
+      background: #ffdf80;
+      color: #261408;
+    }
+
+    .lb-stat-strong {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.3px;
+    }
+
+    .lb-stat-time {
+      color: #9effe4;
+    }
+
+    .lb-stat-bones {
+      color: #ffe38a;
+    }
+
+    /* Fish Market Shop Modal */
+    #overlay-market {
+      z-index: 44;
+      background: rgba(11, 13, 26, 0.8);
+    }
+
+    .alley-sign.market-panel {
+      max-width: 680px;
+      border-color: #ff9a4d;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68), 0 0 30px rgba(255, 154, 77, 0.25);
+    }
+
+    .bone-bank-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(84, 42, 22, 0.94) 0%, rgba(50, 24, 14, 0.96) 100%);
+      border: 2px solid #ff9a4d;
+      color: #ffe0b8;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.4px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .bone-bank-badge.clickable {
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .bone-bank-badge.clickable:hover, .bone-bank-badge.clickable:focus-visible {
+      transform: translateY(-1px);
+      filter: brightness(1.1);
+      outline: none;
+    }
+
+    .hud-btn.market-btn {
+      border-color: #ff9a4d;
+      background: linear-gradient(180deg, rgba(78, 38, 22, 0.92) 0%, rgba(48, 22, 14, 0.95) 100%);
+      color: #ffe2be;
+    }
+
+    .secondary-cta.market-cta {
+      border-color: #ff9a4d;
+      background: linear-gradient(180deg, rgba(92, 46, 24, 0.94) 0%, rgba(56, 26, 14, 0.96) 100%);
+      color: #ffe2be;
+    }
+
+    .secondary-cta.market-cta:hover, .secondary-cta.market-cta:focus-visible {
+      border-color: #ffd09e;
+    }
+
+    .market-tabs {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .market-tab-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 42px;
+      padding: 7px 16px;
+      border-radius: 12px;
+      border: 2px solid rgba(255, 154, 77, 0.45);
+      background: rgba(18, 17, 32, 0.88);
+      color: #f0dfbe;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .market-tab-btn.active {
+      border-color: #ff9a4d;
+      background: linear-gradient(180deg, rgba(112, 54, 24, 0.94) 0%, rgba(68, 32, 16, 0.96) 100%);
+      color: #ffe7c4;
+      box-shadow: 0 0 14px rgba(255, 154, 77, 0.28);
+    }
+
+    .market-grid-wrap {
+      width: 100%;
+      max-height: 410px;
+      overflow-y: auto;
+      padding: 2px 6px 2px 2px;
+      pointer-events: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      scrollbar-width: thin;
+      scrollbar-color: #ff9a4d rgba(18, 17, 32, 0.7);
+    }
+
+    .market-grid-wrap::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .market-grid-wrap::-webkit-scrollbar-track {
+      background: rgba(18, 17, 32, 0.65);
+    }
+
+    .market-grid-wrap::-webkit-scrollbar-thumb {
+      background: #ff9a4d;
+      border-radius: 6px;
+    }
+
+    .trail-preview {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.1), rgba(10, 12, 22, 0.82));
+      border: 2px solid rgba(255, 230, 170, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-wrap: wrap;
+      padding: 10px;
+    }
+
+    .trail-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .upgrade-pips {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin: 2px 0;
+    }
+
+    .upgrade-pip {
+      width: 24px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 232, 179, 0.18);
+      border: 1px solid rgba(255, 232, 179, 0.35);
+    }
+
+    .upgrade-pip.filled {
+      background: #4be8be;
+      border-color: #b4ffec;
+      box-shadow: 0 0 8px rgba(75, 232, 190, 0.55);
+    }
+
+    .upgrade-effect-chip {
+      font-size: 11.5px;
+      line-height: 1.25;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(16, 42, 46, 0.82);
+      border: 1px solid rgba(75, 232, 190, 0.45);
+      color: #b4ffec;
+      width: 100%;
+    }
+
+    /* Custom Game-Styled Mobile Touch Controls */
+    #touch-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      touch-action: none;
+      display: none;
+      z-index: 15;
+    }
+
+    #touch-controls.active {
+      display: block;
+    }
+
+    #touch-joystick-zone {
+      position: absolute;
+      left: max(18px, env(safe-area-inset-left));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      width: 138px;
+      height: 138px;
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #touch-joystick-base {
+      position: relative;
+      width: 122px;
+      height: 122px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, rgba(35, 31, 52, 0.52) 0%, rgba(18, 16, 30, 0.78) 100%);
+      border: 2.5px solid rgba(244, 183, 77, 0.78);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.48), inset 0 0 18px rgba(244, 183, 77, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #touch-joystick-base::before {
+      content: '▲';
+      position: absolute;
+      top: 7px;
+      font-size: 10px;
+      color: rgba(255, 227, 138, 0.55);
+    }
+
+    #touch-joystick-base::after {
+      content: '▼';
+      position: absolute;
+      bottom: 7px;
+      font-size: 10px;
+      color: rgba(255, 227, 138, 0.55);
+    }
+
+    #touch-joystick-knob {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #ffca57 0%, #df7a1a 100%);
+      border: 2.5px solid #fff3c9;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+      transform: translate(0px, 0px);
+      transition: transform 0.06s ease-out;
+      pointer-events: none;
+    }
+
+    #touch-joystick-zone.dragging #touch-joystick-knob {
+      transition: none;
+      filter: brightness(1.08);
+    }
+
+    #btn-touch-jump {
+      position: absolute;
+      right: max(22px, env(safe-area-inset-right));
+      bottom: max(26px, env(safe-area-inset-bottom));
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 3px solid #fff2c6;
+      background: linear-gradient(180deg, rgba(255, 185, 64, 0.94) 0%, rgba(223, 122, 26, 0.96) 100%);
+      color: #261408;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 17px;
+      letter-spacing: 0.6px;
+      box-shadow: 0 6px 0 #8a440d, 0 10px 22px rgba(0, 0, 0, 0.52);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    #btn-touch-jump.pressed {
+      transform: translateY(3px) scale(0.95);
+      box-shadow: 0 2px 0 #8a440d, 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    /* Smooth touch scrolling inside menus */
+    .alley-sign, .level-select-row {
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+
+    /* Portrait mobile layout adjustments */
+    @media (max-width: 640px) {
+      #ui-layer {
+        padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      }
+      #hud-top {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .hud-group {
+        gap: 5px;
+      }
+      .hud-pill {
+        padding: 5px 8px;
+        font-size: 12.5px;
+        border-radius: 11px;
+      }
+      .hud-pill .hud-label {
+        font-size: 10px;
+      }
+      .hud-pill .hud-val {
+        font-size: 14px;
+      }
+      .hud-btn {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 6px 10px;
+        font-size: 12.5px;
+      }
+      #toast-banner {
+        top: max(148px, calc(env(safe-area-inset-top) + 140px));
+        font-size: 13.5px;
+        padding: 6px 14px;
+      }
+      .level-select-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        max-height: 190px;
+      }
+      .alley-sign {
+        padding: 14px 14px;
+      }
+      .primary-cta, .endless-cta {
+        min-width: 132px;
+        font-size: 17px;
+        padding: 8px 14px;
+      }
+      .secondary-cta {
+        min-width: 108px;
+        font-size: 15px;
+        padding: 8px 12px;
+      }
+      .shop-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .lb-toolbar {
+        justify-content: center;
+      }
+      .lb-tag-group {
+        justify-content: center;
+        width: 100%;
+      }
+      .lb-table-wrap {
+        max-height: 240px;
+      }
+      .lb-table {
+        font-size: 13.5px;
+      }
+      .lb-table thead th,
+      .lb-table tbody td {
+        padding: 7px 7px;
+      }
+    }
+
+    /* Landscape phone layout adjustments */
+    @media (max-height: 460px) {
+      .alley-sign {
+        padding: 10px 16px;
+        gap: 6px;
+      }
+      .game-title {
+        font-size: 26px;
+      }
+      .overlay-subtitle {
+        font-size: 12.5px;
+      }
+      .level-select-row {
+        max-height: 112px;
+      }
+      .level-chip {
+        min-height: 46px;
+        padding: 4px 4px;
+        font-size: 11px;
+      }
+      .cta-row {
+        gap: 7px;
+      }
+      .primary-cta, .endless-cta {
+        min-width: 128px;
+        min-height: 44px;
+        padding: 6px 14px;
+        font-size: 16px;
+      }
+      .secondary-cta {
+        min-width: 102px;
+        min-height: 44px;
+        padding: 5px 11px;
+        font-size: 14px;
+      }
+      .hud-pill {
+        padding: 4px 7px;
+        font-size: 11.5px;
+      }
+      .hud-pill .hud-val {
+        font-size: 13px;
+      }
+      .hud-group:last-child {
+        flex-wrap: nowrap;
+        flex-shrink: 0;
+        gap: 4px;
+      }
+      .hud-btn {
+        min-height: 36px;
+        min-width: 38px;
+        padding: 4px 7px;
+        font-size: 11.5px;
+        white-space: nowrap;
+      }
+      #toast-banner {
+        top: max(74px, calc(env(safe-area-inset-top) + 68px));
+        font-size: 14px;
+        padding: 5px 14px;
+      }
+      .big-star {
+        font-size: 30px;
+      }
+      .lb-table-wrap {
+        max-height: 135px;
+      }
+      .market-grid-wrap {
+        max-height: 185px;
+      }
+      .skin-card {
+        padding: 7px 8px;
+        gap: 4px;
+      }
+      .skin-preview, .trail-preview {
+        width: 48px;
+        height: 48px;
+      }
+      .skin-tagline {
+        min-height: 0;
+        font-size: 11px;
+      }
+      .lb-table thead th,
+      .lb-table tbody td {
+        padding: 5px 8px;
+        font-size: 13px;
+      }
+      .endless-submit-box {
+        padding: 7px 10px;
+        gap: 5px;
+      }
+      #touch-joystick-zone {
+        width: 122px;
+        height: 122px;
+        left: max(12px, env(safe-area-inset-left));
+        bottom: max(10px, env(safe-area-inset-bottom));
+      }
+      #touch-joystick-base {
+        width: 108px;
+        height: 108px;
+      }
+      #touch-joystick-knob {
+        width: 46px;
+        height: 46px;
+      }
+      #btn-touch-jump {
+        width: 74px;
+        height: 74px;
+        right: max(16px, env(safe-area-inset-right));
+        bottom: max(14px, env(safe-area-inset-bottom));
+        font-size: 15px;
+      }
+    }
+    /* Daily Challenge UI Styles */
+    .daily-cta {
+      pointer-events: auto;
+      cursor: pointer;
+      min-height: 50px;
+      min-width: 158px;
+      padding: 10px 18px;
+      border-radius: 16px;
+      border: 2.5px solid #ffe08a;
+      background: linear-gradient(180deg, #b85cff 0%, #6f29c9 100%);
+      color: #fff9e6;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.7px;
+      text-shadow: 0 2px 0 rgba(36, 12, 68, 0.85);
+      box-shadow: 0 5px 0 #3f1578, 0 8px 20px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.1s ease;
+    }
+
+    .daily-cta:hover, .daily-cta:focus-visible {
+      filter: brightness(1.08);
+      transform: translateY(-2px);
+      outline: none;
+    }
+
+    .daily-cta:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #3f1578, 0 4px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .daily-cta:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      filter: grayscale(0.25);
+    }
+
+    .daily-cta.claimed {
+      border-color: #7affdc;
+      background: linear-gradient(180deg, #3c7d82 0%, #244f5c 100%);
+      box-shadow: 0 5px 0 #142f38, 0 8px 18px rgba(0, 0, 0, 0.42);
+    }
+
+    .hud-pill.daily-pill {
+      border-color: #d89eff;
+      background: linear-gradient(180deg, rgba(66, 30, 108, 0.94) 0%, rgba(36, 18, 66, 0.96) 100%);
+      color: #f6e4ff;
+    }
+
+    .hud-pill.daily-pill.goal-met {
+      border-color: #66f5cc;
+      background: linear-gradient(180deg, rgba(22, 86, 74, 0.94) 0%, rgba(14, 52, 48, 0.96) 100%);
+      color: #c9fff0;
+    }
+
+    #overlay-daily {
+      z-index: 45;
+      background: rgba(11, 13, 26, 0.82);
+    }
+
+    .alley-sign.daily-panel {
+      max-width: 560px;
+      border-color: #d89eff;
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.7), 0 0 32px rgba(184, 92, 255, 0.28);
+    }
+
+    .daily-date-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(34, 18, 62, 0.92);
+      border: 2px solid #d89eff;
+      color: #f0d6ff;
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+
+    .daily-card {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 2px solid rgba(255, 224, 138, 0.48);
+      background: linear-gradient(180deg, rgba(30, 22, 54, 0.92) 0%, rgba(16, 15, 32, 0.95) 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+    }
+
+    .daily-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .daily-mod-title {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 24px;
+      letter-spacing: 0.5px;
+      color: #ffe285;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+    }
+
+    .daily-seed-chip {
+      font-size: 12px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 224, 138, 0.3);
+      color: #e4d4f7;
+      font-weight: 600;
+    }
+
+    .daily-mod-desc {
+      margin: 0;
+      font-size: 14.5px;
+      line-height: 1.45;
+      color: #f4ead6;
+    }
+
+    .daily-meta-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .daily-meta-box {
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: rgba(12, 13, 25, 0.78);
+      border: 1.5px solid rgba(255, 232, 179, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .daily-meta-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: #c7b8d9;
+      font-weight: 700;
+    }
+
+    .daily-meta-val {
+      font-family: 'LilitaOne', sans-serif;
+      font-size: 16.5px;
+      color: #ffe38a;
+    }
+
+    .daily-meta-val.reward-val {
+      color: #7affdc;
+    }
+
+    .daily-status-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      background: rgba(255, 210, 88, 0.14);
+      border: 1.5px solid rgba(255, 210, 88, 0.45);
+      color: #ffe38a;
+    }
+
+    .daily-status-pill.claimed {
+      background: rgba(75, 232, 190, 0.16);
+      border-color: rgba(75, 232, 190, 0.55);
+      color: #9effe4;
+    }
+
+    .caught-daily-banner {
+      display: none;
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: 1.5px solid #d89eff;
+      background: rgba(54, 24, 92, 0.72);
+      color: #f6e4ff;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .caught-daily-banner.show {
+      display: block;
+    }
+
+    .caught-daily-banner.success {
+      border-color: #66f5cc;
+      background: rgba(20, 84, 72, 0.78);
+      color: #b8ffec;
+    }
+
+    @media (max-width: 640px) {
+      .daily-cta {
+        min-width: 132px;
+        font-size: 16px;
+        padding: 8px 12px;
+      }
+      .daily-meta-row {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .daily-cta {
+        min-height: 44px;
+        padding: 6px 12px;
+        font-size: 15px;
+      }
+      .daily-card {
+        padding: 10px 12px;
+        gap: 6px;
+      }
+      .daily-mod-title {
+        font-size: 19px;
+      }
+      .daily-mod-desc {
+        font-size: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas" tabindex="0"></canvas>
+
+    <div id="ui-layer">
+      <div id="hud-top">
+        <div class="hud-group hud-left">
+          <div class="hud-pill level-pill" id="hud-level-pill" aria-label="Current Mode or Level">
+            <span class="hud-val" id="hud-level">Level 1: Brick Alley</span>
+          </div>
+          <div class="hud-pill endless-pill" id="hud-distance-pill" style="display:none;" aria-label="Survival Distance">
+            <span class="hud-label">DIST</span>
+            <span class="hud-val" id="hud-distance">0m</span>
+          </div>
+          <div class="hud-pill daily-pill" id="hud-daily-pill" style="display:none;" aria-label="Daily Challenge Goal">
+            <span class="hud-label" id="hud-daily-label">DAILY GOAL</span>
+            <span class="hud-val" id="hud-daily-val">0/30</span>
+          </div>
+          <div class="hud-pill" aria-label="Fish Bones Collected">
+            <span class="hud-label">BONES</span>
+            <span class="hud-val" id="hud-bones">0 / 15</span>
+          </div>
+          <div class="hud-pill" id="hud-score-pill" style="display:none;" aria-label="Endless Score">
+            <span class="hud-label">SCORE</span>
+            <span class="hud-val" id="hud-score">0</span>
+          </div>
+          <div class="hud-pill timer-pill" id="hud-timer-pill" aria-label="Level Timer">
+            <span class="hud-label">TIME</span>
+            <span class="hud-val" id="hud-timer">0:00 / 1:30</span>
+          </div>
+          <div class="hud-pill paws-locked" id="hud-paws-pill" aria-label="Padded Paws Status">
+            <span class="hud-label">PAWS</span>
+            <span class="hud-val" id="hud-paws-status">Loud</span>
+          </div>
+          <button type="button" class="hud-btn" id="btn-buy-paws" title="Unlock Padded Paws for Fish Bones">
+            Unlock Paws (5)
+          </button>
+        </div>
+        <div class="hud-group">
+          <button type="button" class="hud-btn market-btn" id="btn-hud-market" aria-label="Open Fish Market Shop">🦴 0 Market</button>
+          <button type="button" class="hud-btn shop-btn" id="btn-hud-shop" aria-label="Open Cat Skin Shop">★ 0 Shop</button>
+          <button type="button" class="hud-btn" id="btn-menu" aria-label="Main Menu">Menu</button>
+          <button type="button" class="hud-btn" id="btn-mute" aria-label="Toggle Sound">Sound: On</button>
+        </div>
+      </div>
+
+      <div id="toast-banner" role="status" aria-live="polite"></div>
+
+      <!-- Mobile Touch Controls (shown on touch devices during active gameplay) -->
+      <div id="touch-controls" aria-label="Touch Controls">
+        <div id="touch-joystick-zone" aria-label="Movement Joystick">
+          <div id="touch-joystick-base">
+            <div id="touch-joystick-knob"></div>
+          </div>
+        </div>
+        <button type="button" id="btn-touch-jump" aria-label="Jump">JUMP</button>
+      </div>
+
+      <div id="hud-bottom">
+        <div class="controls-hint" id="controls-hint">
+          WASD / Arrows: Move &nbsp;•&nbsp; Space: Jump &nbsp;•&nbsp; Drag or Q/E: Camera &nbsp;•&nbsp; All bones in 1:30 = 3★!
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Overlay -->
+    <div id="overlay-title" class="overlay-screen active">
+      <div class="alley-sign">
+        <div class="sign-header-row" style="justify-content:center;">
+          <h1 class="game-title">ALLEY PAWS</h1>
+          <div class="star-bank-badge" id="title-star-bank">★ 0</div>
+          <button type="button" class="bone-bank-badge clickable" id="title-bone-bank" title="Open Fish Market Shop">
+            🦴 0
+          </button>
+          <button type="button" class="endless-best-badge clickable" id="title-endless-best" title="Open Endless Alley Leaderboard">
+            ∞ Best: 0:00
+          </button>
+        </div>
+        <p class="overlay-subtitle">
+          Play the 37-level campaign, test your paws in <strong>Endless Mode</strong>, or tackle today's <strong>Daily Challenge</strong>!
+        </p>
+
+        <div class="level-select-wrap">
+          <div class="level-select-header">
+            <span class="level-select-label" id="title-level-label">Campaign (37 Levels)</span>
+            <span class="level-unlock-hint">Get 3★ on previous level to unlock</span>
+          </div>
+          <div class="level-select-row" id="title-level-select"></div>
+        </div>
+
+        <div class="cta-row">
+          <button type="button" class="primary-cta" id="btn-start">PLAY</button>
+          <button type="button" class="endless-cta" id="btn-endless">ENDLESS MODE</button>
+          <button type="button" class="daily-cta" id="btn-daily-challenge">DAILY CHALLENGE</button>
+          <button type="button" class="secondary-cta leaderboard-cta" id="btn-title-leaderboard">LEADERBOARD</button>
+          <button type="button" class="secondary-cta market-cta" id="btn-title-market">FISH MARKET</button>
+          <button type="button" class="secondary-cta shop-cta" id="btn-title-shop">CAT SHOP</button>
+        </div>
+        <div class="mini-keys" id="title-controls-copy">
+          WASD / Arrows to Move • Space to Jump • Drag to Look
+        </div>
+      </div>
+    </div>
+
+    <!-- Caught / Endless Game Over Overlay -->
+    <div id="overlay-caught" class="overlay-screen">
+      <div class="alley-sign caught">
+        <h1 class="game-title" id="caught-title" style="color:#ff8a8a; text-shadow:0 4px 0 #6e1a1a;">BARKED AT!</h1>
+        <div class="new-best-pill" id="caught-new-best">★ NEW BEST RUN! ★</div>
+        <div class="caught-daily-banner" id="caught-daily-banner"></div>
+        <p class="overlay-subtitle" id="caught-reason">
+          A guard dog caught you! Stick to crates, vents, and elevated ledges.
+        </p>
+        <div class="stats-row">
+          <div class="stat-chip" id="caught-stat-time">Time<strong id="caught-time">0:00</strong></div>
+          <div class="stat-chip">Fish Bones<strong id="caught-bones">0 / 15</strong></div>
+          <div class="stat-chip" id="caught-stat-dist" style="display:none;">Distance<strong id="caught-dist">0m</strong></div>
+          <div class="stat-chip" id="caught-stat-score" style="display:none;">Score<strong id="caught-score">0</strong></div>
+          <div class="stat-chip" id="caught-stat-best" style="display:none;">Best Time<strong id="caught-best">0:00</strong></div>
+        </div>
+
+        <div class="endless-submit-box" id="endless-submit-box">
+          <div class="submit-box-label" id="endless-submit-label">Enter Arcade Tag to Post Your Run</div>
+          <div class="submit-form-row" id="endless-submit-form">
+            <input type="text" class="arcade-input" id="endless-nickname-input" maxlength="12" autocomplete="off" spellcheck="false" placeholder="ALLEY CAT" aria-label="Arcade Nickname">
+            <button type="button" class="submit-score-btn" id="btn-submit-score">SUBMIT SCORE</button>
+          </div>
+          <div class="submit-done-badge" id="endless-submit-done">
+            <span id="endless-submit-done-text">✓ Posted to Leaderboard!</span>
+          </div>
+        </div>
+
+        <div class="cta-row">
+          <button type="button" class="primary-cta" id="btn-retry">TRY AGAIN</button>
+          <button type="button" class="secondary-cta leaderboard-cta" id="btn-caught-leaderboard" style="display:none;">LEADERBOARD</button>
+          <button type="button" class="secondary-cta market-cta" id="btn-caught-market">FISH MARKET</button>
+          <button type="button" class="secondary-cta" id="btn-caught-menu">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Overlay (Levels 1-36) -->
+    <div id="overlay-level-complete" class="overlay-screen">
+      <div class="alley-sign victory">
+        <h1 class="game-title" id="lc-title" style="color:#7affdc; text-shadow:0 4px 0 #145e4c;">LEVEL 1 CLEAR!</h1>
+        <div class="stars-showcase" id="lc-stars">
+          <span class="big-star">★</span>
+          <span class="big-star">★</span>
+          <span class="big-star">★</span>
+        </div>
+        <p class="overlay-subtitle" id="lc-subtitle">
+          You outsmarted the alley patrol and feasted on the Fish Bucket!
+        </p>
+        <div class="star-criteria-list">
+          <div class="criteria-chip" id="lc-crit-time">Time <strong id="lc-time">0:00 / 1:30</strong></div>
+          <div class="criteria-chip" id="lc-crit-bones">Fish Bones <strong id="lc-bones">0 / 15</strong></div>
+          <div class="criteria-chip pass">Earned <strong id="lc-stars-earned">+3 ★</strong></div>
+        </div>
+        <div class="lock-notice" id="lc-lock-notice" style="display:none;">
+          🔒 Get <strong>3★</strong> (all fish bones within <strong>1:30</strong>) to unlock the next level!
+        </div>
+        <div class="cta-row">
+          <button type="button" class="primary-cta" id="btn-next-level">NEXT LEVEL</button>
+          <button type="button" class="secondary-cta" id="btn-replay-level">REPLAY</button>
+          <button type="button" class="secondary-cta market-cta" id="btn-lc-market">FISH MARKET</button>
+          <button type="button" class="secondary-cta shop-cta" id="btn-lc-shop">CAT SHOP</button>
+          <button type="button" class="secondary-cta" id="btn-lc-menu">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Full Victory Overlay (After Level 37) -->
+    <div id="overlay-win" class="overlay-screen">
+      <div class="alley-sign victory">
+        <h1 class="game-title" id="win-title" style="color:#7affdc; text-shadow:0 4px 0 #145e4c;">GRAND FEAST!</h1>
+        <div class="stars-showcase" id="win-stars">
+          <span class="big-star">★</span>
+          <span class="big-star">★</span>
+          <span class="big-star">★</span>
+        </div>
+        <p class="overlay-subtitle">
+          You conquered all 37 neighborhoods of Alley Paws and claimed the Grand City Summit Feast!
+        </p>
+        <div class="star-criteria-list">
+          <div class="criteria-chip" id="win-crit-time">Time <strong id="win-time">0:00 / 1:30</strong></div>
+          <div class="criteria-chip" id="win-crit-bones">Bones <strong id="win-bones">0 / 20</strong></div>
+          <div class="criteria-chip pass">Total Stars <strong id="win-star-bank">★ 0</strong></div>
+        </div>
+
+        <div class="level-select-wrap">
+          <div class="level-select-label">Jump to Any Unlocked Place (37 Levels)</div>
+          <div class="level-select-row" id="win-level-select"></div>
+        </div>
+
+        <div class="cta-row">
+          <button type="button" class="primary-cta" id="btn-play-again">PLAY AGAIN</button>
+          <button type="button" class="secondary-cta market-cta" id="btn-win-market">FISH MARKET</button>
+          <button type="button" class="secondary-cta shop-cta" id="btn-win-shop">CAT SHOP</button>
+          <button type="button" class="secondary-cta" id="btn-win-menu">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cat Skin Shop Modal -->
+    <div id="overlay-shop" class="overlay-screen">
+      <div class="alley-sign shop-panel">
+        <div class="sign-header-row">
+          <h1 class="game-title" style="font-size:clamp(24px,4.5vw,34px);">CAT SKIN SHOP</h1>
+          <div class="star-bank-badge" id="shop-star-bank">★ 0 Total Stars</div>
+        </div>
+        <p class="overlay-subtitle">
+          Reach star milestones to unlock stylish new cat skins — your stars are never spent! Equipped skins update your 3D cat right away.
+        </p>
+        <div class="shop-grid" id="shop-skins-grid"></div>
+        <div class="cta-row">
+          <button type="button" class="secondary-cta" id="btn-shop-close">CLOSE SHOP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Fish Market Shop Modal -->
+    <div id="overlay-market" class="overlay-screen">
+      <div class="alley-sign market-panel">
+        <div class="sign-header-row">
+          <h1 class="game-title" style="font-size:clamp(22px,4.4vw,33px); color:#ffc980; text-shadow:0 4px 0 #7a3610;">
+            FISH MARKET
+          </h1>
+          <div class="bone-bank-badge" id="market-bone-bank">🦴 0 Fish Bones</div>
+        </div>
+        <p class="overlay-subtitle" id="market-subtitle">
+          Spend collected Fish Bones on hats, particle trails, and permanent upgrades for Campaign &amp; Endless Mode!
+        </p>
+
+        <div class="market-tabs" role="tablist" aria-label="Fish Market Categories">
+          <button type="button" class="market-tab-btn active" id="tab-market-hats" role="tab" aria-selected="true">
+            HATS
+          </button>
+          <button type="button" class="market-tab-btn" id="tab-market-trails" role="tab" aria-selected="false">
+            TRAILS
+          </button>
+          <button type="button" class="market-tab-btn" id="tab-market-upgrades" role="tab" aria-selected="false">
+            UPGRADES
+          </button>
+        </div>
+
+        <div class="market-grid-wrap">
+          <div class="shop-grid" id="market-items-grid"></div>
+        </div>
+
+        <div class="cta-row">
+          <button type="button" class="secondary-cta" id="btn-market-close">CLOSE MARKET</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Endless Alley Leaderboard Modal -->
+    <div id="overlay-leaderboard" class="overlay-screen">
+      <div class="alley-sign leaderboard-panel">
+        <div class="sign-header-row">
+          <h1 class="game-title" style="font-size:clamp(22px,4.4vw,32px); color:#9effe4; text-shadow:0 4px 0 #12564a;">
+            ENDLESS LEADERBOARD
+          </h1>
+          <div class="endless-best-badge" id="lb-personal-best">Your Best: 0:00 • 0 Bones</div>
+        </div>
+
+        <div class="lb-toolbar">
+          <div class="lb-sort-group" role="tablist" aria-label="Sort Leaderboard By">
+            <button type="button" class="lb-sort-btn active" id="btn-lb-sort-time" role="tab" aria-selected="true">
+              Sort: Survival Time
+            </button>
+            <button type="button" class="lb-sort-btn" id="btn-lb-sort-bones" role="tab" aria-selected="false">
+              Sort: Fish Bones
+            </button>
+          </div>
+          <div class="lb-tag-group">
+            <input type="text" class="arcade-input" id="lb-nickname-input" maxlength="12" autocomplete="off" spellcheck="false" placeholder="ALLEY CAT" aria-label="Your Arcade Tag">
+            <button type="button" class="lb-save-tag-btn" id="btn-lb-save-name">SAVE TAG</button>
+          </div>
+        </div>
+
+        <div class="lb-table-wrap" id="lb-table-wrap">
+          <table class="lb-table" aria-label="Endless Alley High Scores">
+            <thead>
+              <tr>
+                <th>Rank</th>
+                <th>Nickname</th>
+                <th class="col-num">Survival Time</th>
+                <th class="col-num">Fish Bones</th>
+              </tr>
+            </thead>
+            <tbody id="lb-table-body"></tbody>
+          </table>
+        </div>
+
+        <div class="cta-row">
+          <button type="button" class="endless-cta" id="btn-lb-play-endless">PLAY ENDLESS</button>
+          <button type="button" class="secondary-cta" id="btn-lb-close">CLOSE</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Daily Challenge Briefing Modal -->
+    <div id="overlay-daily" class="overlay-screen">
+      <div class="alley-sign daily-panel">
+        <div class="sign-header-row">
+          <h1 class="game-title" style="font-size:clamp(22px,4.4vw,32px); color:#e6beff; text-shadow:0 4px 0 #4a1978;">
+            DAILY CHALLENGE
+          </h1>
+          <div class="daily-date-badge" id="daily-date-badge">2026-12-17</div>
+        </div>
+        <p class="overlay-subtitle">
+          Everyone gets the exact same Endless Alley layout and modifier rules today. Hit the goal to claim your daily bonus!
+        </p>
+
+        <div class="daily-card">
+          <div class="daily-card-top">
+            <span class="daily-mod-title" id="daily-mod-title">HYPER PATROLS</span>
+            <span class="daily-seed-chip" id="daily-seed-chip">SEED #0000</span>
+          </div>
+          <p class="daily-mod-desc" id="daily-mod-desc">
+            Guard dogs patrol faster, but every fish bone counts double!
+          </p>
+          <div class="daily-meta-row">
+            <div class="daily-meta-box">
+              <span class="daily-meta-label">Today's Goal</span>
+              <span class="daily-meta-val" id="daily-goal-val">Collect 30 Fish Bones</span>
+            </div>
+            <div class="daily-meta-box">
+              <span class="daily-meta-label">Daily Bonus Reward</span>
+              <span class="daily-meta-val reward-val" id="daily-reward-val">+45 🦴 Fish Bones</span>
+            </div>
+          </div>
+          <div class="daily-status-pill" id="daily-status-pill">
+            ✦ Daily Bonus Ready to Claim
+          </div>
+        </div>
+
+        <div class="cta-row">
+          <button type="button" class="daily-cta" id="btn-daily-start">START DAILY RUN</button>
+          <button type="button" class="secondary-cta" id="btn-daily-close">CLOSE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
